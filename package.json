@@ -19,10 +19,10 @@
     "start": "node dist/main.js",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "jest --selectProjects unit",
-    "test:int": "jest --selectProjects integration",
-    "test:all": "jest",
-    "test:coverage": "jest --coverage",
+    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects unit",
+    "test:int": "node --experimental-vm-modules node_modules/jest/bin/jest.js --selectProjects integration",
+    "test:all": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test:coverage": "node --experimental-vm-modules node_modules/jest/bin/jest.js --coverage",
     "prepare": "husky || true"
   },
   "dependencies": {
