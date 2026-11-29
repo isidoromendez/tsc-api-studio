@@ -1,52 +1,101 @@
-# About
-> This project is just for study the core concepts on a NodeJS API throw a minimum, complete and well done project. 
-> We just use some basic frameworks, see our package.json
-> 
-> [Git Repo https://github.com/isidoromendez/tsc-api-studio](https://github.com/isidoromendez/tsc-api-studio)
+# tsc-api-studio
 
-# Concepts that we explore here:
+[![CI](https://github.com/isidoromendez/tsc-api-studio/actions/workflows/ci.yml/badge.svg)](https://github.com/isidoromendez/tsc-api-studio/actions/workflows/ci.yml)
 
-1. Conventional commits
-2. Architecture
-    1. Define Architecture (Clean Arquitecture)
-    2. Document architecture
-    3. Document procedures for developers
-3. Security
-    1. CORS
-    2. JWT authentication + autorization
-    3. API Keys
-5. Restful [Statelessness](https://restfulapi.net/)
-    1. [Caching](https://restfulapi.net/caching/)
-    2. [Compression](https://restfulapi.net/rest-resource-compression/)
-    3. [Content Negotiation](https://restfulapi.net/content-negotiation/)
-    4. [HATEOAS](https://restfulapi.net/hateoas/)
-    5. [Idempotence](https://restfulapi.net/idempotent-rest-apis/)
-    6. [Security Essentials](https://restfulapi.net/security-essentials/)
-    7. [Versioning](https://restfulapi.net/versioning/)
-    8. [Statelessness](https://restfulapi.net/statelessness/)
-6. Forking
-    1. Need architecture support for forked process? [Forking example](https://github.com/isidoromendez/forking)
-7. Errors strategy
-    1. Response codes [HTTP Response Codes](https://restfulapi.net/http-status-codes/)
+A small REST API in TypeScript, built to practice the core of a well-made Node.js backend in a minimal but complete project: **Clean Architecture**, **JWT authentication**, **validation**, **error handling** and **tests at every layer**.
 
-# Recomended documentation for the our stack
-- [JavaScript Documentation](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
-- [TypeScript Documentation](https://www.typescriptlang.org/docs/)
-- [Clean code](https://github.com/ryanmcdermott/clean-code-javascript)
-- [Design patterns and refactoring](https://refactoring.guru/es)
-- [Rest Full](https://restfulapi.net)
-- [Git](https://www.git-scm.com/doc)
-- [Semantic Versioning](https://semver.org/#semantic-versioning-200)
-- [Conventional Commits](https://www.conventionalcommits.org/)
-- [Jest](https://jestjs.io/)
-- [OWASP](https://owasp.org/)
-- [NodeJS Security Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Nodejs_Security_Cheat_Sheet.html)
-- [NodeGoat](https://github.com/OWASP/NodeGoat)
+The domain is intentionally tiny (a catalogue of ships), so the focus stays on structure.
 
-# How to colaborate
-Create an issue or colaborate with an exiting one
+**Stack:** Node.js 22 · TypeScript 5.9 · Express 5 · MongoDB (Mongoose 9 and the native driver) · zod · Jest 30 · Docker · GitHub Actions
 
-1. Fork this repo
-2. Create a branch to work on the issue
-3. Commit usin convetional commits and tag use hashtag '#n' in the descrition to link the issue you worked on
-4. Make a pull request to our project 
+## Architecture
+
+Dependencies point inwards: the domain knows nothing about Express or MongoDB.
+
+```mermaid
+flowchart LR
+  subgraph presentation [Presentation]
+    R[Routers + validation] --> M[Auth middleware]
+    R --> E[Error handler]
+  end
+  subgraph domain [Domain]
+    U[Use cases] --> RI[Repository interfaces]
+  end
+  subgraph data [Data]
+    DS[MongoDB data source]
+  end
+  R --> U
+  RI -. implemented by .-> REPO[Repositories] --> DS
+  MAIN[main.ts<br/>composition root] --> R & DS
+```
+
+```
+src/
+  domain/          entities, use cases and the interfaces they depend on
+  data/            data sources (MongoDB) behind a small DatabaseWrapper interface
+  presentation/    Express app, routers, auth (JWT + bcrypt), errors, middleware
+  config/          typed configuration from environment variables
+  main.ts          composition root: the only file that wires concrete infrastructure
+```
+
+`createApp()` receives all its dependencies, so the HTTP layer is tested end to end with in-memory fakes, and `main.ts` is the only place that opens database connections.
+
+## API
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| `GET` | `/health` | – | Liveness check |
+| `POST` | `/auth/register` | – | Create a user (`name`, `email`, `password` ≥ 8 chars) → `201` |
+| `POST` | `/auth/login` | – | Returns `{ token, user }` |
+| `GET` | `/ship` | – | List ships |
+| `POST` | `/ship` | Bearer JWT | Create a ship (`name`, `gas`) → `201` |
+
+Errors always have the same shape: `{ "error": "...", "details"?: [...] }`.
+Invalid bodies get `400` with the invalid fields, a missing or invalid token gets `401`, wrong credentials `401`, an existing email `409`, and unexpected errors a generic `500` (the cause is logged, never sent to the client).
+
+Ready-to-run requests are in [`rest/`](rest) (VS Code REST Client).
+
+## Running it
+
+With Docker (API + MongoDB):
+
+```sh
+docker compose up --build
+curl http://localhost:3002/health
+```
+
+Locally, with a MongoDB at `localhost:27017`:
+
+```sh
+cp .env.example .env
+npm install
+npm run dev
+```
+
+## Tests
+
+```sh
+npm test            # unit tests: domain, data source, routers, auth, config (no database needed)
+npm run test:int    # integration tests: auth service against an in-memory MongoDB
+npm run test:all    # both
+```
+
+CI runs lint, type-checking, both test suites with coverage on Node 22 and 24, and a Docker smoke test that registers a user, logs in and creates a ship through the real stack.
+
+## Security notes
+
+- Passwords are hashed with bcrypt and never returned by the API.
+- JWTs are signed with HS256 only (the `none` algorithm is rejected); in production the app refuses to start without a `JWT_SECRET` of at least 32 characters.
+- Login answers the same way for an unknown email and a wrong password.
+- Request bodies are validated and size-limited; only known fields are stored.
+- Security headers via helmet; `x-powered-by` disabled.
+
+## Concepts practiced
+
+Clean Architecture and dependency inversion · conventional commits (commitlint + Husky) · JWT authentication and authorization · input validation · centralized error handling · unit, HTTP and integration testing · containerization · CI.
+
+Next ideas: caching and compression, content negotiation, API versioning, rate limiting, OpenAPI docs.
+
+## License
+
+MIT

@@ -1,12 +1,17 @@
-###
-POST http://localhost:3002/ship HTTP/1.1
+@token = paste-the-token-from-login-here
+
+### Create a ship (requires a token)
+POST http://localhost:3002/ship
 content-type: application/json
-Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJlbWFpbCI6InJvc2EubWVsdHJvc28xQGV4YW1wbGUuY29tIiwiaWF0IjoxNjY5ODE1NjU2LCJleHAiOjE2Njk4MjI4NTZ9.uzdR1BJDwz6v2NEHWReyfZNEGZT2uVNfBrOXkuJrYow
+Authorization: Bearer {{token}}
 
 {
-    "name": "xa",
-    "gas": "protocultur"
+    "name": "Nostromo",
+    "gas": "helium-3"
 }
 
-###
-GET http://localhost:3002/ship HTTP/1.1
+### List ships
+GET http://localhost:3002/ship
+
+### Health
+GET http://localhost:3002/health

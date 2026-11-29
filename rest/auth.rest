@@ -1,18 +1,18 @@
-###
-POST http://localhost:3002/auth/register HTTP/1.1
+### Register
+POST http://localhost:3002/auth/register
 content-type: application/json
 
 {
     "name": "User 1",
     "email": "user1@example.com",
-    "password": "12345"
+    "password": "correct-horse"
 }
 
-###
-POST http://localhost:3002/auth/login HTTP/1.1
+### Login (copy the token into items.rest)
+POST http://localhost:3002/auth/login
 content-type: application/json
 
 {
     "email": "user1@example.com",
-    "password": "12345"
+    "password": "correct-horse"
 }
