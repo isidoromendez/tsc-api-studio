@@ -52,10 +52,9 @@ describe('AuthService with MongoDB', () => {
 
   test('wrong password and unknown email fail the same way', async () => {
     await service().register(ada);
-    const wrong = service().login({ email: 'ada@example.com', password: 'nope' });
-    const unknown = service().login({ email: 'bob@example.com', password: 'nope' });
-    await expect(wrong).rejects.toBeInstanceOf(HttpError);
-    await expect(wrong).rejects.toMatchObject({ status: 401, message: 'Invalid credentials' });
-    await expect(unknown).rejects.toMatchObject({ status: 401, message: 'Invalid credentials' });
+    const failure = { status: 401, message: 'Invalid credentials' };
+    await expect(service().login({ email: 'ada@example.com', password: 'nope' })).rejects.toMatchObject(failure);
+    await expect(service().login({ email: 'bob@example.com', password: 'nope' })).rejects.toMatchObject(failure);
+    await expect(service().login({ email: 'bob@example.com', password: 'nope' })).rejects.toBeInstanceOf(HttpError);
   });
 });
