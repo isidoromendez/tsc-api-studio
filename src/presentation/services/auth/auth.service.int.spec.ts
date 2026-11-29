@@ -17,15 +17,15 @@ describe('AuthService with MongoDB', () => {
     mongo = await MongoMemoryServer.create();
     connection = await mongoose.createConnection(mongo.getUri('auth-test')).asPromise();
     await createUserModel(connection).syncIndexes();
-  });
+  }, 120_000); // the first run downloads the MongoDB binary
 
   afterEach(async () => {
     await createUserModel(connection).deleteMany({});
   });
 
   afterAll(async () => {
-    await connection.close();
-    await mongo.stop();
+    await connection?.close();
+    await mongo?.stop();
   });
 
   const service = () => createAuthService(createUserModel(connection), tokens);
