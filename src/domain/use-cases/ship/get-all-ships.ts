@@ -1,12 +1,11 @@
-import { Ship } from "domain/entities/ship";
-import { GetAllShipsUseCase } from "domain/interfaces/use-cases/ship/get-all-ships";
-import { ShipRepository } from "domain/interfaces/repositories/ship-repository";
+import type { Ship } from '../../entities/ship';
+import type { ShipRepository } from '../../interfaces/repositories/ship-repository';
+import type { GetAllShipsUseCase } from '../../interfaces/use-cases/ship/get-all-ships';
 
 export class GetAllShips implements GetAllShipsUseCase {
-    
-    constructor(private shipRepository:ShipRepository){}
+  constructor(private readonly shipRepository: ShipRepository) {}
 
-    async execute(): Promise<Ship[]> {
-        return await this.shipRepository.getShips();    
-    }
+  execute(): Promise<Ship[]> {
+    return this.shipRepository.getShips();
+  }
 }

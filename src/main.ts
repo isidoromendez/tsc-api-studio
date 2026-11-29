@@ -1,32 +1,57 @@
-import server from './presentation/server'
-import ShipRouter from './presentation/routers/ship/ship-router'
-import { GetAllShips } from './domain/use-cases/ship/get-all-ships'
-import { ShipRepositoryImpl } from './domain/repositories/ship-repository'
-import { CreateShip } from './domain/use-cases/ship/create-ship'
-import { MongoClient } from 'mongodb'
-import { DatabaseWrapper } from "./data/interfaces/data-sources/database-wrapper";
-import { MongoDBContactShipDataSource } from './data/data-sources/mongodb/mongodb-ship-data-source'
-import config from "./config";
-import { Config } from 'presentation/interfaces/config'
+import { MongoClient } from 'mongodb';
+import mongoose from 'mongoose';
+import { loadConfig } from './config';
+import { MongoDBShipDataSource } from './data/data-sources/mongodb/mongodb-ship-data-source';
+import type { DatabaseWrapper } from './data/interfaces/data-sources/database-wrapper';
+import { ShipRepositoryImpl } from './domain/repositories/ship-repository';
+import { CreateShip } from './domain/use-cases/ship/create-ship';
+import { GetAllShips } from './domain/use-cases/ship/get-all-ships';
+import { createApp } from './presentation/app';
+import { createAuthService } from './presentation/services/auth/auth.service';
+import { createUserModel } from './presentation/services/auth/user.model';
+import { createTokenService } from './presentation/utils/tokens';
 
-const initShipRouter = async (config:Config) => {
-    const client: MongoClient = new MongoClient(config.DOMAIN_MONGO_URL)
-    await client.connect()
-    const db = client.db(config.DOMAIN_MONGO_DB);
+/** Composition root: the only place that knows about concrete infrastructure. */
+async function main() {
+  const config = loadConfig();
 
-    const shipDatabase: DatabaseWrapper = {
-        find: (query) => db.collection("ships").find(query).toArray(),
-        insertOne: (doc) => db.collection("ships").insertOne(doc)
-    }
+  const domainClient = await new MongoClient(config.domainMongoUrl).connect();
+  const ships = domainClient.db(config.domainMongoDb).collection('ships');
+  const shipDatabase: DatabaseWrapper = {
+    find: (query) => ships.find(query).toArray(),
+    insertOne: (doc) => ships.insertOne({ ...doc }),
+  };
+  const shipRepository = new ShipRepositoryImpl(new MongoDBShipDataSource(shipDatabase));
 
-    return ShipRouter(
-        new GetAllShips(new ShipRepositoryImpl(new MongoDBContactShipDataSource(shipDatabase))),
-        new CreateShip(new ShipRepositoryImpl(new MongoDBContactShipDataSource(shipDatabase))),
-    )
+  const apiConnection = await mongoose.createConnection(config.apiMongoUrl).asPromise();
+  const users = createUserModel(apiConnection);
+  await users.syncIndexes();
+  const tokens = createTokenService(config.jwtSecret, config.jwtExpiresIn);
+
+  const app = createApp({
+    authService: createAuthService(users, tokens),
+    tokens,
+    getAllShips: new GetAllShips(shipRepository),
+    createShip: new CreateShip(shipRepository),
+    corsOrigin: config.corsOrigin,
+  });
+
+  const server = app.listen(config.port, () => {
+    console.log(`tsc-api-studio listening on http://localhost:${config.port} (${config.env})`);
+  });
+
+  const shutdown = (signal: string) => {
+    console.log(`${signal} received, closing...`);
+    server.close(async () => {
+      await Promise.allSettled([domainClient.close(), apiConnection.close()]);
+      process.exit(0);
+    });
+  };
+  process.on('SIGINT', () => shutdown('SIGINT'));
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
 }
 
-(async () => {
-    const shipRouter = await initShipRouter(config)
-    server.use("/ship", shipRouter)
-    server.listen(3002, () => console.log("Running on server"))
-})()
+main().catch((error) => {
+  console.error('Failed to start:', error);
+  process.exit(1);
+});

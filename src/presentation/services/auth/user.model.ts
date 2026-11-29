@@ -1,41 +1,19 @@
-import { Model, Schema } from "mongoose";
-import { Config } from "presentation/interfaces/config";
-import { User } from "../../interfaces/user";
-import apiConn from "./db-connect";
+import { type Connection, type Model, Schema } from 'mongoose';
+import type { User } from '../../interfaces/user';
 
+const UserSchema = new Schema<User>(
+  {
+    name: { type: String, required: true, trim: true },
+    email: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    password: { type: String, required: true },
+    description: { type: String, default: '' },
+  },
+  { timestamps: true, versionKey: false },
+);
 
+export type UserModel = Model<User>;
 
-
-const getUserModel = (config:Config):Model<User> => {
-    const connection = apiConn(config)   
-        
-    const UserSchema = new Schema<User>(
-        {
-            name: {
-                type: String,
-                required: true
-            },
-            password: {
-                type: String,
-                required: true
-            },
-            email: {
-                type: String,
-                required: true,
-                unique: true
-            },
-            description: {
-                type: String,
-                default: 'no description'
-            },
-            
-        },
-        {
-            timestamps:true,
-            versionKey:false
-        }
-    );
-
-    return connection.model('users',UserSchema);
+/** Registers the model once per connection (a new model per request leaked connections). */
+export function createUserModel(connection: Connection): UserModel {
+  return (connection.models.User as UserModel | undefined) ?? connection.model<User>('User', UserSchema, 'users');
 }
-export { getUserModel };

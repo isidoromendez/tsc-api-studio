@@ -1,23 +1,26 @@
-import { NextFunction, Request, Response } from "express"
-import { RequestExtended } from "../interfaces/request-extended.interface";
-import { handleHttp } from "../utils/error.handle"
-import { verifyToken } from "../utils/jwt.handle";
+import type { RequestHandler } from 'express';
+import { HttpError } from '../errors/http-error';
+import type { TokenPayload, TokenService } from '../utils/tokens';
 
-const checkJwtSession = (req:RequestExtended, res:Response, next:NextFunction) => {
-    try {
-        const bearer = req.headers.authorization || '';
-        const jwt = bearer.split(' ').pop();
-        const user = verifyToken(`${jwt}`);
-         if ( !user ){
-            res.status(401);
-            handleHttp(res, 'Invalid token');    
-        }
-        req.user = user;
-        next();
-    } catch (error) {
-        res.status(400);
-        handleHttp(res, 'Invalid session');
-    }
+declare module 'express-serve-static-core' {
+  interface Request {
+    user?: TokenPayload;
+  }
 }
 
-export { checkJwtSession }
+/** Requires `Authorization: Bearer <token>`; sets `req.user` or answers 401. */
+export function requireAuth(tokens: TokenService): RequestHandler {
+  return (req, _res, next) => {
+    const [scheme, token] = (req.headers.authorization ?? '').split(' ');
+    if (scheme !== 'Bearer' || !token) {
+      next(new HttpError(401, 'Missing bearer token'));
+      return;
+    }
+    try {
+      req.user = tokens.verify(token);
+      next();
+    } catch {
+      next(new HttpError(401, 'Invalid or expired token'));
+    }
+  };
+}

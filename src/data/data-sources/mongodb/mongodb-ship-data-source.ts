@@ -1,19 +1,22 @@
-import { DatabaseWrapper } from "data/interfaces/data-sources/database-wrapper";
-import { ShipDataSource } from "data/interfaces/data-sources/ship-data-source";
-import { Ship } from "../../../domain/entities/ship";
+import type { Ship } from '../../../domain/entities/ship';
+import type { DatabaseWrapper } from '../../interfaces/data-sources/database-wrapper';
+import type { ShipDataSource } from '../../interfaces/data-sources/ship-data-source';
 
-export class MongoDBContactShipDataSource implements ShipDataSource {
-    constructor(private database: DatabaseWrapper) {}
-    async create(ship: Ship): Promise<boolean> {
-        return await this.database.insertOne(ship)
-    }
+export class MongoDBShipDataSource implements ShipDataSource {
+  constructor(private readonly database: DatabaseWrapper) {}
 
-    async getAll(): Promise<Ship[]> {        
-        const result = await this.database.find({})
-        return result.map(item => ({
-            id: item._id.toString(),
-            name: item.name,
-            gas: item.gas
-        }));
-    }
+  async create(ship: Ship): Promise<boolean> {
+    // Copy only the known fields: never store whatever else came in the request.
+    const result = await this.database.insertOne({ name: ship.name, gas: ship.gas });
+    return result.acknowledged;
+  }
+
+  async getAll(): Promise<Ship[]> {
+    const result = await this.database.find({});
+    return result.map((item) => ({
+      id: String(item._id),
+      name: String(item.name),
+      gas: String(item.gas),
+    }));
+  }
 }

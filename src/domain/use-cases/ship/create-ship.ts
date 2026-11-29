@@ -1,12 +1,11 @@
-import { Ship } from "domain/entities/ship";
-import { CreateShipUseCase } from "domain/interfaces/use-cases/ship/create-ship";
-import { ShipRepository } from "domain/interfaces/repositories/ship-repository";
+import type { Ship } from '../../entities/ship';
+import type { ShipRepository } from '../../interfaces/repositories/ship-repository';
+import type { CreateShipUseCase } from '../../interfaces/use-cases/ship/create-ship';
 
 export class CreateShip implements CreateShipUseCase {
+  constructor(private readonly shipRepository: ShipRepository) {}
 
-    constructor(private shipRepository:ShipRepository){}
-
-    execute(ship: Ship): Promise<boolean> {
-        return this.shipRepository.createShip(ship)
-    }
+  execute(ship: Ship): Promise<boolean> {
+    return this.shipRepository.createShip(ship);
+  }
 }
