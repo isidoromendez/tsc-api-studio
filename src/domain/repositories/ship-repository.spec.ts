@@ -1,48 +1,27 @@
-import { notImplementedError } from "../../tests/commons";
-import { ShipDataSource } from "../../data/interfaces/data-sources/ship-data-source";
-import { Ship } from "../entities/ship";
-import { ShipRepository } from "../../domain/interfaces/repositories/ship-repository";
-import { ShipRepositoryImpl } from "./ship-repository";
+import type { ShipDataSource } from '../../data/interfaces/data-sources/ship-data-source';
+import type { Ship } from '../entities/ship';
+import { ShipRepositoryImpl } from './ship-repository';
 
-class MockShipDataSource implements ShipDataSource {
-    create(contact: Ship): Promise<boolean> {
-        throw notImplementedError
-    }
+describe('ShipRepositoryImpl', () => {
+  let dataSource: jest.Mocked<ShipDataSource>;
 
-    getAll(): Promise<Ship[]> {
-        throw notImplementedError
-    }
-}
+  beforeEach(() => {
+    dataSource = { create: jest.fn(), getAll: jest.fn() };
+  });
 
+  test('getShips returns what the data source returns', async () => {
+    const expected: Ship[] = [
+      { id: 'id-1', gas: 'gas-1', name: 'name-1' },
+      { id: 'id-2', gas: 'gas-2', name: 'name-2' },
+    ];
+    dataSource.getAll.mockResolvedValue(expected);
+    expect(await new ShipRepositoryImpl(dataSource).getShips()).toBe(expected);
+  });
 
-describe("Ship Repository", () => {
-    let mockShipDataSource : ShipDataSource
-    let shipRepository : ShipRepository
-
-    beforeEach(() => {
-        jest.clearAllMocks();
-        mockShipDataSource = new MockShipDataSource()
-        shipRepository = new ShipRepositoryImpl(mockShipDataSource)
-    })
-
-    describe("getAllShips", () => {
-        test("should return data", async () => {
-            const expectedData:Ship[] = [
-                {id:"id-value1", gas:"gas-value1",name:"name-value1"},
-                {id:"id-value2", gas:"gas-value2",name:"name-value2"}
-            ]
-            jest.spyOn(mockShipDataSource, "getAll").mockImplementation(() => Promise.resolve(expectedData))
-            const result = await shipRepository.getShips();
-            expect(result).toBe(expectedData)
-        });
-    })
-
-    describe("createShip", () => {
-        test("should return true", async () => {
-            const inputData: Ship = {id:"id-value1", gas:"gas-value1",name:"name-value1"}
-            jest.spyOn(mockShipDataSource, "create").mockImplementation(() => Promise.resolve(true))
-            const result = await shipRepository.createShip(inputData);
-            expect(result).toBe(true)
-        });
-    })
-})
+  test('createShip delegates to the data source', async () => {
+    dataSource.create.mockResolvedValue(true);
+    const ship: Ship = { gas: 'gas-1', name: 'name-1' };
+    expect(await new ShipRepositoryImpl(dataSource).createShip(ship)).toBe(true);
+    expect(dataSource.create).toHaveBeenCalledWith(ship);
+  });
+});
