@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: Cache MongoDB binaries
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+      - name: Unit and integration tests (in-memory MongoDB)
+        run: npm run test:coverage
+      - run: npm run build
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker build -t tsc-api-studio .
+      - name: Start the stack and run a smoke test
+        run: |
+          docker compose up -d --build --wait
+          curl -fsS http://localhost:3002/health
+          curl -fsS -X POST http://localhost:3002/auth/register -H 'content-type: application/json' \
+            -d '{"name":"CI","email":"ci@example.com","password":"correct-horse"}'
+          TOKEN=$(curl -fsS -X POST http://localhost:3002/auth/login -H 'content-type: application/json' \
+            -d '{"email":"ci@example.com","password":"correct-horse"}' | jq -r .token)
+          curl -fsS -X POST http://localhost:3002/ship -H 'content-type: application/json' \
+            -H "Authorization: Bearer $TOKEN" -d '{"name":"Nostromo","gas":"helium-3"}'
+          curl -fsS http://localhost:3002/ship | jq -e 'length == 1'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs

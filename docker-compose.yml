@@ -1,0 +1,30 @@
+# Local stack: `docker compose up --build` (or `podman compose up --build`).
+services:
+  mongo:
+    image: mongo:8
+    ports: ["27017:27017"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 10
+
+  api:
+    build: .
+    ports: ["3002:3002"]
+    environment:
+      API_MONGO_URL: mongodb://mongo:27017/tsc-api
+      DOMAIN_MONGO_URL: mongodb://mongo:27017
+      DOMAIN_MONGO_DB: tsc-domain
+      # Local demo only. Use a real secret anywhere else.
+      JWT_SECRET: local-demo-secret-change-me-0123456789
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/health').then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+volumes:
+  mongo-data:

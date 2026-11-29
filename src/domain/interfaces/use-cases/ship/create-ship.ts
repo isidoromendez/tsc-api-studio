@@ -1,4 +1,5 @@
-import { Ship } from "../../../entities/ship";
+import type { Ship } from '../../../entities/ship';
+
 export interface CreateShipUseCase {
-    execute(ship:Ship): Promise<boolean>  
+  execute(ship: Ship): Promise<boolean>;
 }

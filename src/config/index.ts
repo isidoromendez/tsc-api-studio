@@ -1,16 +1,38 @@
-import * as dotenv from "dotenv";
-import { Config } from "presentation/interfaces/config";
-dotenv.config()
-process.env.NODE_ENV = process.env.NODE_ENV || "dev";
+import 'dotenv/config';
 
-const config:Config = {
-    PORT: Number(process.env.PORT) || 3001,
-    API_MONGO_URL: <string>process.env.API_MONGO_URL || "mongodb://example:27017/dbapi",
-
-    DOMAIN_MONGO_URL: <string>process.env.DOMAIN_MONGO_URL || "mongodb://example:27017/db",
-    DOMAIN_MONGO_DB: <string>process.env.DOMAIN_MONGO_DB || "db"
+export interface Config {
+  env: 'development' | 'test' | 'production';
+  port: number;
+  /** Users and sessions database (presentation layer). */
+  apiMongoUrl: string;
+  /** Domain database (ships). */
+  domainMongoUrl: string;
+  domainMongoDb: string;
+  jwtSecret: string;
+  jwtExpiresIn: string;
+  corsOrigin: string;
 }
 
+const ENVS = ['development', 'test', 'production'] as const;
 
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const nodeEnv = (ENVS as readonly string[]).includes(env.NODE_ENV ?? '')
+    ? (env.NODE_ENV as Config['env'])
+    : 'development';
 
-export default config;
+  const jwtSecret = env.JWT_SECRET ?? (nodeEnv === 'production' ? '' : 'dev-only-secret-change-me');
+  if (nodeEnv === 'production' && jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET must be set to at least 32 characters in production');
+  }
+
+  return {
+    env: nodeEnv,
+    port: Number(env.PORT) || 3002,
+    apiMongoUrl: env.API_MONGO_URL ?? 'mongodb://localhost:27017/tsc-api',
+    domainMongoUrl: env.DOMAIN_MONGO_URL ?? 'mongodb://localhost:27017',
+    domainMongoDb: env.DOMAIN_MONGO_DB ?? 'tsc-domain',
+    jwtSecret,
+    jwtExpiresIn: env.JWT_EXPIRES_IN ?? '2h',
+    corsOrigin: env.CORS_ORIGIN ?? '*',
+  };
+}

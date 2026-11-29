@@ -1,34 +1,14 @@
-import { Ship } from "../../entities/ship";
-import { ShipRepository } from "../../interfaces/repositories/ship-repository";
-import { GetAllShips } from "./get-all-ships";
-describe("Get All Ships Use Case", () => {
-    class MockShipRepository implements ShipRepository {
-        createShip(contact: Ship): Promise<boolean> {
-            throw new Error("Method not implemented.")
-        }
-        getShips(): Promise<Ship[]> {
-            throw new Error("Method not implemented.")
-        }
-    }
+import type { Ship } from '../../entities/ship';
+import type { ShipRepository } from '../../interfaces/repositories/ship-repository';
+import { GetAllShips } from './get-all-ships';
 
-    let mockShipRepository: ShipRepository
-
-    beforeEach(() => {
-        jest.clearAllMocks();
-        mockShipRepository = new MockShipRepository()
-    })
-
-    test("should return all ships", async () => {
-        const ExpectedResult:Ship[] = [
-            {id:"id-value1", gas:"gas-value1",name:"name-value1"},
-            {id:"id-value2", gas:"gas-value2",name:"name-value2"}
-        ]
-
-        jest.spyOn(mockShipRepository, "getShips").mockImplementation(() => Promise.resolve(ExpectedResult))
-        const getAllContactsUse = new GetAllShips(mockShipRepository)
-        const result = await getAllContactsUse.execute();
-        expect(result).toStrictEqual(ExpectedResult)
-
-    });
-})
-
+describe('GetAllShips use case', () => {
+  test('returns every ship', async () => {
+    const expected: Ship[] = [
+      { id: 'id-1', gas: 'gas-1', name: 'name-1' },
+      { id: 'id-2', gas: 'gas-2', name: 'name-2' },
+    ];
+    const repository: jest.Mocked<ShipRepository> = { createShip: jest.fn(), getShips: jest.fn().mockResolvedValue(expected) };
+    expect(await new GetAllShips(repository).execute()).toStrictEqual(expected);
+  });
+});
